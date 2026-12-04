@@ -1,0 +1,84 @@
+-- Incubyte Data Craftsperson Assessment
+-- Snowflake objects used by the member and redemption processing workflow.
+
+CREATE DATABASE IF NOT EXISTS INCUBYTE_DB;
+CREATE SCHEMA IF NOT EXISTS INCUBYTE_DB.LOYALTY;
+
+-- Use the warehouse created for this assessment.
+CREATE WAREHOUSE IF NOT EXISTS INCUBYTE_WH
+  WAREHOUSE_SIZE = 'XSMALL'
+  AUTO_SUSPEND = 60
+  AUTO_RESUME = TRUE
+  INITIALLY_SUSPENDED = TRUE;
+
+USE WAREHOUSE INCUBYTE_WH;
+USE DATABASE INCUBYTE_DB;
+USE SCHEMA LOYALTY;
+
+CREATE TABLE IF NOT EXISTS RAW_MEMBER_DATA (
+    MEMBER_NAME             VARCHAR(255),
+    MEMBER_ID               VARCHAR(18),
+    ENROLLMENT_DATE_RAW     VARCHAR(50),
+    LAST_FLIGHT_DATE_RAW    VARCHAR(50),
+    TIER_CODE               VARCHAR(20),
+    AGENT_NAME              VARCHAR(255),
+    STATE                   VARCHAR(100),
+    COUNTRY                 VARCHAR(10),
+    POST_CODE               VARCHAR(30),
+    DOB_RAW                 VARCHAR(50),
+    ACTIVE_MEMBER           VARCHAR(10),
+    INDIVIDUAL              VARCHAR(10),
+    SOURCE_COUNTRY          VARCHAR(10),
+    SOURCE_FILE             VARCHAR(255),
+    BATCH_ID                VARCHAR(100),
+    INGESTION_TIMESTAMP     TIMESTAMP_NTZ
+);
+
+CREATE TABLE IF NOT EXISTS STG_MEMBER_DATA (
+    MEMBER_NAME             VARCHAR(255),
+    MEMBER_ID               VARCHAR(18),
+    ENROLLMENT_DATE         DATE,
+    LAST_FLIGHT_DATE        DATE,
+    TIER_CODE               VARCHAR(20),
+    AGENT_NAME              VARCHAR(255),
+    STATE                   VARCHAR(100),
+    COUNTRY                 VARCHAR(10),
+    POST_CODE               VARCHAR(30),
+    DOB                     DATE,
+    ACTIVE_MEMBER           VARCHAR(10),
+    INDIVIDUAL              VARCHAR(10),
+    AGE                     NUMBER(3,0),
+    STALE_MEMBER            BOOLEAN,
+    SOURCE_COUNTRY          VARCHAR(10),
+    SOURCE_FILE             VARCHAR(255),
+    BATCH_ID                VARCHAR(100),
+    INGESTION_TIMESTAMP     TIMESTAMP_NTZ,
+    RECORD_STATUS           VARCHAR(20),
+    ERROR_MESSAGE           VARCHAR(1000)
+);
+
+CREATE TABLE IF NOT EXISTS TABLE_USA LIKE STG_MEMBER_DATA;
+CREATE TABLE IF NOT EXISTS TABLE_INDIA LIKE STG_MEMBER_DATA;
+CREATE TABLE IF NOT EXISTS TABLE_AUSTRALIA LIKE STG_MEMBER_DATA;
+
+CREATE TABLE IF NOT EXISTS RAW_REDEMPTION_DATA (
+    MEMBER_ID               VARCHAR(18),
+    FEED_DATE_RAW           VARCHAR(50),
+    REDEMPTION_PAYLOAD      VARIANT,
+    SOURCE_FILE             VARCHAR(255),
+    BATCH_ID                VARCHAR(100),
+    INGESTION_TIMESTAMP     TIMESTAMP_NTZ
+);
+
+CREATE TABLE IF NOT EXISTS STG_REDEMPTION_DATA (
+    MEMBER_ID               VARCHAR(18),
+    FEED_DATE                DATE,
+    TXN_ID                   VARCHAR(100),
+    TXN_DATE                 DATE,
+    PARTNER                  VARCHAR(255),
+    MILES_REDEEMED           NUMBER(18,0),
+    STATUS                   VARCHAR(30),
+    BATCH_ID                 VARCHAR(100),
+    INGESTION_TIMESTAMP      TIMESTAMP_NTZ,
+    COUNTRY                  VARCHAR(10)
+);

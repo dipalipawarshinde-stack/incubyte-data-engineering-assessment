@@ -1,0 +1,67 @@
+{
+  "batch_id": "BATCH001",
+  "source_system": "LOYALTY_PLATFORM",
+  "feed_date": "2026-11-24",
+  "redemptions": [
+    {
+      "redemption_id": "R001",
+      "member_id": "1",
+      "country": "AUS",
+      "redemption_date": "2026-11-20",
+      "points_used": 5000,
+      "reward": {
+        "reward_type": "Flight",
+        "reward_name": "Domestic Flight Voucher"
+      },
+      "status": "SUCCESS"
+    },
+    {
+      "redemption_id": "R002",
+      "member_id": "2",
+      "country": "IND",
+      "redemption_date": "2026-11-21",
+      "points_used": 3000,
+      "reward": {
+        "reward_type": "Shopping",
+        "reward_name": "Shopping Gift Voucher"
+      },
+      "status": "SUCCESS"
+    },
+    {
+      "redemption_id": "R003",
+      "member_id": "3",
+      "country": "IND",
+      "redemption_date": "2026-11-22",
+      "points_used": 4000,
+      "reward": {
+        "reward_type": "Hotel",
+        "reward_name": "Hotel Stay"
+      },
+      "status": "PENDING"
+    },
+    {
+      "redemption_id": "R004",
+      "member_id": "1",
+      "country": "USA",
+      "redemption_date": "2026-11-23",
+      "points_used": 2000,
+      "reward": {
+        "reward_type": "Voucher",
+        "reward_name": "Dining Voucher"
+      },
+      "status": "FAILED"
+    },
+    {
+      "redemption_id": "R005",
+      "member_id": "2",
+      "country": "IND",
+      "redemption_date": "2026-11-24",
+      "points_used": 6000,
+      "reward": {
+        "reward_type": "Flight",
+        "reward_name": "International Flight Voucher"
+      },
+      "status": "SUCCESS"
+    }
+  ]
+}
