@@ -29,7 +29,7 @@ SELECT
     F.VALUE:redemption_id::VARCHAR AS REDEMPTION_ID,
     F.VALUE:member_id::VARCHAR AS MEMBER_ID,
     F.VALUE:country::VARCHAR AS COUNTRY,
-    F.VALUE:redemption_date::DATE AS REDEMPTION_DATE,
+    TRY_TO_DATE(F.VALUE:redemption_date::VARCHAR) AS REDEMPTION_DATE,
     F.VALUE:points_used::NUMBER AS POINTS_USED,
     F.VALUE:reward.reward_type::VARCHAR AS REWARD_TYPE,
     F.VALUE:reward.reward_name::VARCHAR AS REWARD_NAME,
@@ -45,9 +45,9 @@ INSERT INTO INCUBYTE_DB.LOYALTY.STG_REDEMPTION_DATA (
 )
 SELECT
     F.VALUE:member_id::VARCHAR,
-    R.REDEMPTION_PAYLOAD:feed_date::DATE,
+    TRY_TO_DATE(R.REDEMPTION_PAYLOAD:feed_date::VARCHAR),
     F.VALUE:redemption_id::VARCHAR,
-    F.VALUE:redemption_date::DATE,
+    TRY_TO_DATE(F.VALUE:redemption_date::VARCHAR),
     R.REDEMPTION_PAYLOAD:source_system::VARCHAR,
     F.VALUE:points_used::NUMBER,
     F.VALUE:status::VARCHAR,
