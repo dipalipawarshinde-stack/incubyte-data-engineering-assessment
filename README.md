@@ -78,7 +78,7 @@ The invalid member row in the supplied sample has an invalid enrollment date (`2
 ## Data-quality checks
 
 The validation script checks:
-
+- mandatory member fields in staging;
 - mandatory redemption columns;
 - duplicate redemption transaction IDs;
 - zero or negative points;
