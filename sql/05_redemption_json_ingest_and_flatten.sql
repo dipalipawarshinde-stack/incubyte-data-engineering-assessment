@@ -14,7 +14,8 @@ CREATE STAGE IF NOT EXISTS REDEMPTION_STAGE
 
 -- 3. Load the top-level JSON document into the raw table.
 -- Expected sample result: 1 raw row containing 5 redemptions.
--- Run only once for each new file/batch.
+-- Run only once for each new file/batch. Do not blindly rerun for
+-- a file/batch that has already been ingested.
 
 INSERT INTO INCUBYTE_DB.LOYALTY.RAW_REDEMPTION_DATA (
     MEMBER_ID,
@@ -33,10 +34,8 @@ SELECT
     CURRENT_TIMESTAMP()
 FROM @INCUBYTE_DB.LOYALTY.REDEMPTION_STAGE;
 
-
--- 4. Flatten JSON array for inspection.
+-- 4. Flatten the JSON array for inspection.
 -- Each redemption object becomes one row.
-
 SELECT
     R.REDEMPTION_PAYLOAD:batch_id::VARCHAR AS BATCH_ID,
     F.VALUE:redemption_id::VARCHAR AS REDEMPTION_ID,
@@ -52,8 +51,7 @@ LATERAL FLATTEN(
     INPUT => R.REDEMPTION_PAYLOAD:redemptions
 ) F;
 
-
--- 5. Populate structured redemption staging table.
+-- 5. Populate the structured redemption staging table.
 -- Mapping assumptions:
 -- source_system -> PARTNER
 -- points_used -> MILES_REDEEMED
@@ -92,9 +90,7 @@ LATERAL FLATTEN(
     INPUT => R.REDEMPTION_PAYLOAD:redemptions
 ) F;
 
-
--- 6. Verify structured redemption records.
-
+-- 6. Verify structured redemption records, including reward details.
 SELECT
     TXN_ID,
     MEMBER_ID,
