@@ -12,13 +12,12 @@ Build a Snowflake-based member-data pipeline that lands source records, applies 
 - Invalid date handling and record status/error message in staging.
 - Latest-record selection and routing to Australia, India, and USA target tables.
 - JSON ingestion into a Snowflake `VARIANT` column, array flattening, and structured staging.
-- Redemption-to-member join and data-quality checks.
 - Extraction and staging of nested reward details, including reward type and reward name.
+- Redemption-to-member joining and data-quality checks.
 
 ## Repository layout
 
 ```text
-
 .
 ├── README.md
 ├── docs/
@@ -40,7 +39,6 @@ Build a Snowflake-based member-data pipeline that lands source records, applies 
 
 ## Snowflake execution order
 
-
 1. Run `sql/01_create_tables.sql`.
 
 2. Open `sql/02_load_member_raw.sql`.
@@ -61,7 +59,7 @@ Build a Snowflake-based member-data pipeline that lands source records, applies 
 
 7. Run `sql/07_data_quality_checks.sql` and review the outputs.
 
-Use a Snowflake worksheet with the required database, schema, warehouse, and stage privileges. Check stage upload paths and file names before executing ingestion statements. Do not rerun append-style ingestion statements for an already ingested file or batch without implementing a batch-aware `MERGE` or duplicate guard.
+Use a Snowflake worksheet with the required database, schema, warehouse, and stage privileges. Check stage upload paths and file names before executing ingestion statements. Do not rerun append-style ingestion statements for an already ingested file or batch without first implementing a batch-aware `MERGE` or duplicate guard.
 
 ## Sample results observed
 
@@ -76,6 +74,7 @@ Use a Snowflake worksheet with the required database, schema, warehouse, and sta
 | Raw redemption JSON documents | 1 |
 | Flattened redemption transactions | 5 |
 | Redemption transactions joined to profiles | 5 |
+| Redemption records with reward type and reward name populated | 5 |
 
 The invalid member row in the supplied sample has an invalid enrollment date (`2021-13-13`), so the staging logic marks it invalid rather than silently inventing a date.
 
@@ -93,21 +92,19 @@ The invalid member row in the supplied sample has an invalid enrollment date (`2
 ## Data-quality checks
 
 The validation script checks:
-* mandatory redemption columns;
-* duplicate transaction keys using BATCH_ID + TXN_ID;
-* zero or negative points;
-* unexpected or missing redemption statuses;
-* redemption transactions without a valid matching member profile;
-* duplicate member names across country target tables;
-* valid/invalid member staging counts;
-* mandatory member fields in staging;
-* member key uniqueness using SOURCE_COUNTRY + MEMBER_ID; and
-* country-specific target row counts.
 
-**Note:** The mandatory member-field validation is expected to identify
-one invalid sample record (Jonnathan) because the enrollment date
-cannot be parsed. This is an intentional data-quality finding,
-not an unexpected pipeline failure.
+- mandatory redemption columns;
+- duplicate transaction keys using `BATCH_ID` + `TXN_ID`;
+- zero or negative points;
+- unexpected or missing redemption statuses;
+- redemption transactions without a valid matching member profile;
+- duplicate member names across country target tables;
+- valid/invalid member staging counts;
+- mandatory member fields in staging;
+- member key uniqueness using `SOURCE_COUNTRY` + `MEMBER_ID`; and
+- country-specific target row counts.
+
+**Note:** The mandatory member-field validation is expected to identify one invalid sample record (Jonnathan) because the enrollment date cannot be parsed. This is an intentional data-quality finding, not an unexpected pipeline failure.
 
 A query returning no rows indicates that no record violated that particular rule in the current sample. It does not prove that all possible production data defects are covered; rules should be extended with business-owner input.
 
