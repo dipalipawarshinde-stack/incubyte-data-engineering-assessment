@@ -1,21 +1,24 @@
-# Incubyte Data Craftsperson Assessment — Snowflake Solution
+# Incubyte Data Engineer Technical Assessment — Snowflake Solution
 
-## Objective
+## 1. Objective
 
-Build a Snowflake-based member-data pipeline that lands source records, applies typed transformations and derived fields, selects the latest eligible member profile for country routing, parses a semi-structured redemption JSON feed, joins redemptions to member profiles, and runs data-quality checks.
+Build a Snowflake-based data pipeline for the SkyPoints airline loyalty program. The solution lands member-profile and redemption data, applies transformations and derived fields, routes eligible members to country-specific tables, flattens semi-structured JSON redemption data, demonstrates the member-profile join, and runs data-quality checks.
 
-## Assessment scope covered
+The assessment describes two daily source feeds: a delimited flat file containing member profiles and a JSON feed containing redemption transactions. The implementation uses the supplied country sample files and two JSON fixtures, described below.
+
+## 2. Assessment requirements addressed
 
 - DDL for raw/landing, staging, and country-specific target tables.
-- Age derived from date of birth (DOB).
-- `STALE_MEMBER` set when more than 90 days have elapsed since the last flight date.
-- Invalid date handling and record status/error message in staging.
+- Derived `AGE` from date of birth (`DOB`).
+- `STALE_MEMBER` set to `TRUE` when more than 90 days have elapsed since the last flight date.
+- Handling of invalid dates and record status/error information in member staging.
 - Latest-record selection and routing to Australia, India, and USA target tables.
-- JSON ingestion into a Snowflake `VARIANT` column, array flattening, and structured staging.
-- Extraction and staging of nested reward details, including reward type and reward name.
-- Redemption-to-member joining and data-quality checks.
+- Loading JSON into a Snowflake `VARIANT` column and flattening the nested redemption array.
+- Extraction of reward type and reward name from the illustrative demo JSON.
+- Redemption-to-member join examples and data-quality checks.
+- A high-level design for processing high-volume daily feeds.
 
-## Repository layout
+## 3. Repository layout
 
 ```text
 .
@@ -34,80 +37,196 @@ Build a Snowflake-based member-data pipeline that lands source records, applies 
     ├── IND.xlsx
     ├── USA.xlsx
     ├── RAW_MEMBER_DATA_LOAD.csv
-    └── redemption.json
+    ├── redemption.json
+    └── redemption_assessment_sample.json
 ```
 
-## Snowflake execution order
+## 4. Snowflake environment and objects
 
-1. Run `sql/01_create_tables.sql`.
+The demonstration uses:
 
-2. Open `sql/02_load_member_raw.sql`.
-   - First, run the file-format and stage-creation statements.
+- Database: `INCUBYTE_DB`
+- Schema: `LOYALTY`
+- Warehouse: `INCUBYTE_WH`
+- Member raw table: `RAW_MEMBER_DATA`
+- Member staging table: `STG_MEMBER_DATA`
+- Country targets: `TABLE_AUSTRALIA`, `TABLE_INDIA`, `TABLE_USA`
+- Latest-member view: `VW_LATEST_MEMBER_RECORDS`
+- Redemption raw table: `RAW_REDEMPTION_DATA`
+- Redemption staging table: `STG_REDEMPTION_DATA`
+- Redemption stage: `REDEMPTION_STAGE`
+- JSON file format: `REDEMPTION_JSON_FORMAT`
+
+Use a Snowflake role with the required database, schema, warehouse, table, stage, and file-format privileges.
+
+## 5. Execution sequence
+
+Run the SQL scripts in the following order. Before running append-style load statements, check whether the relevant file or batch has already been loaded.
+
+1. **`sql/01_create_tables.sql`**  
+   Create the database objects, raw tables, staging tables, and country target tables.
+
+2. **`sql/02_load_member_raw.sql`**  
+   - Create the member file format and stage.
    - Upload `sample_data/RAW_MEMBER_DATA_LOAD.csv` to `@INCUBYTE_DB.LOYALTY.MEMBER_STAGE` using Snowsight.
-   - Then run the remaining `COPY INTO` and verification statements.
+   - Run the `COPY INTO` statement and the verification queries.
 
-3. Run `sql/03_transform_member_staging.sql`.
+3. **`sql/03_transform_member_staging.sql`**  
+   Parse and validate member dates, derive age and stale-member status, and assign valid/invalid record status.
 
-4. Run `sql/04_latest_record_and_country_targets.sql`.
+4. **`sql/04_latest_record_and_country_targets.sql`**  
+   Create or replace the latest-member view and populate the Australia, India, and USA target tables.
 
-5. Open `sql/05_redemption_json_ingest_and_flatten.sql`.
-   - First, run the JSON file-format and stage-creation statements.
-   - Upload `sample_data/redemption.json` to `@INCUBYTE_DB.LOYALTY.REDEMPTION_STAGE` using Snowsight.
-   - Then run the remaining JSON ingestion, flattening, and staging statements.
+5. **`sql/05_redemption_json_ingest_and_flatten.sql`**  
+   - Create or confirm `REDEMPTION_JSON_FORMAT` and `REDEMPTION_STAGE`.
+   - Upload both `redemption.json` and `redemption_assessment_sample.json` to `@INCUBYTE_DB.LOYALTY.REDEMPTION_STAGE`.
+   - Load each fixture into `RAW_REDEMPTION_DATA` using its corresponding file-specific, duplicate-guarded load statement.
+   - Flatten the `redemptions` array and insert the resulting transaction rows into `STG_REDEMPTION_DATA`.
+   - Verify the raw document count and the flattened transaction rows by batch.
 
-6. Run `sql/06_redemption_member_join.sql`.
+   **Reproducibility note:** In the demonstrated Snowflake account, the five-transaction `redemption.json` fixture had already been loaded before the original assessment JSON was added. The original assessment fixture was subsequently loaded as a separate raw document and its two transactions were inserted into staging. When rebuilding in a clean account, ensure the raw-load statements cover both files before running the flattening step.
 
-7. Run `sql/07_data_quality_checks.sql` and review the outputs.
+6. **`sql/06_redemption_member_join.sql`**  
+   Run the join examples. The illustrative demo fixture can be joined using `MEMBER_ID` and `COUNTRY`. The original assessment JSON example does not contain a country field and must be treated separately, as explained in Section 8.
 
-Use a Snowflake worksheet with the required database, schema, warehouse, and stage privileges. Check stage upload paths and file names before executing ingestion statements. Do not rerun append-style ingestion statements for an already ingested file or batch without first implementing a batch-aware `MERGE` or duplicate guard.
+7. **`sql/07_data_quality_checks.sql`**  
+   Run the validation queries and review each result. The allowed redemption statuses in the validation logic must include the statuses present in both fixtures: `COMPLETED`, `PENDING`, `SUCCESS`, and `FAILED`.
 
-## Sample results observed
+For repeatable execution, use batch-aware `MERGE` logic or duplicate guards for raw and staging loads. Do not rerun append-style ingestion statements blindly; doing so can create duplicate records.
+
+## 6. Member-data processing
+
+### Raw and staging layers
+
+The combined normalized file `RAW_MEMBER_DATA_LOAD.csv` is loaded into `RAW_MEMBER_DATA`. The transformation script parses the incoming date values, derives `AGE`, calculates `STALE_MEMBER`, and records whether each row is valid or invalid. Invalid values are retained for investigation rather than silently converted into invented values.
+
+### Derived fields
+
+- `AGE` is calculated from `DOB` as of the date the transformation runs. Missing, invalid, or future dates of birth result in `NULL` age.
+- `STALE_MEMBER` is `TRUE` when the parsed last-flight date is more than 90 days before the processing date. The current implementation sets it to `FALSE` when the last-flight date is missing; this is an explicit implementation assumption.
+
+### Latest record and country routing
+
+The latest-member view filters to valid member records, selects the latest available record for each member using the available date fields, and routes the resulting records to `TABLE_AUSTRALIA`, `TABLE_INDIA`, and `TABLE_USA` based on country.
+
+The source specification marks `Member Name` as the key column and `Member ID` as mandatory but not a key. The supplied country samples also reuse IDs such as `1`, `2`, and `3` across countries. In this implementation, `MEMBER_NAME` is used as a fallback partitioning key for latest-record selection, while `SOURCE_COUNTRY + MEMBER_ID` is checked as a sample-specific composite identifier. This is a documented assumption, not a universally reliable enterprise identity design. A stable, globally unique member key should be agreed with the source system for production use.
+
+The sample does not provide a reliable source `UPDATED_AT` timestamp. `ENROLLMENT_DATE` is therefore used as the primary ordering field and `LAST_FLIGHT_DATE` as a tie-breaker. A source modification timestamp or monotonically increasing source sequence would be preferable.
+
+## 7. Redemption JSON processing
+
+Two JSON fixtures are retained in `sample_data/` because they demonstrate different aspects of the assessment.
+
+### 7.1 Original assessment JSON fixture
+
+`redemption_assessment_sample.json` follows the JSON example in the technical assessment. It has `member_id` and `feed_date` at the document level and a `redemptions` array containing `txn_id`, `txn_date`, `partner`, `miles_redeemed`, and `status`.
+
+The document was loaded into `RAW_REDEMPTION_DATA` as one `VARIANT` record. Its two array elements were flattened into two rows in `STG_REDEMPTION_DATA`:
+
+| Member ID | Transaction ID | Transaction date | Partner | Miles redeemed | Status |
+|---|---|---|---|---:|---|
+| 223457 | RX10091 | 2024-01-10 | AeroLink | 12,000 | COMPLETED |
+| 223457 | RX10092 | 2024-01-13 | SkyPoints | 5,000 | PENDING |
+
+This original example does not supply `COUNTRY`, `REWARD_TYPE`, or `REWARD_NAME`; those fields are therefore `NULL` for these two rows.
+
+### 7.2 Illustrative demo JSON fixture
+
+`redemption.json` is an additional illustrative fixture used to demonstrate a richer payload and a successful join with the supplied country sample records. It includes fields such as `batch_id`, `source_system`, `country`, `redemption_id`, `redemption_date`, `points_used`, and nested `reward` details.
+
+The transformation maps the demo payload as follows:
+
+| JSON field | Staging column |
+|---|---|
+| `member_id` | `MEMBER_ID` |
+| `feed_date` | `FEED_DATE` |
+| `redemption_id` (or `txn_id`) | `TXN_ID` |
+| `redemption_date` (or `txn_date`) | `TXN_DATE` |
+| `source_system` (or `partner`) | `PARTNER` |
+| `points_used` (or `miles_redeemed`) | `MILES_REDEEMED` |
+| `status` | `STATUS` |
+| `country` | `COUNTRY` |
+| `reward.reward_type` | `REWARD_TYPE` |
+| `reward.reward_name` | `REWARD_NAME` |
+
+Snowflake `LATERAL FLATTEN` converts each element in the JSON `redemptions` array into an individual row. `TRY_TO_DATE` is used to parse date strings safely. The original JSON is retained in the raw `VARIANT` column for traceability.
+
+## 8. Redemption-to-member join and key considerations
+
+For the five-row illustrative demo fixture, the join uses both `MEMBER_ID` and `COUNTRY` because the supplied country datasets reuse member IDs across countries. All five demo transactions matched a valid member profile.
+
+The two transactions in the original assessment JSON use member ID `223457`. The assessment PDF's illustrative flat-file example shows that ID for Elena in the USA, but that illustrative member row is not present in the currently loaded country-specific sample datasets used for the Snowflake demonstration. The original JSON also does not contain a country field. Consequently, those two transactions correctly return `UNMATCHED` against the currently loaded member data.
+
+This is a sample-data alignment issue, not a JSON parsing failure. The join should not fabricate a country or member match. In production, the member and redemption feeds should share a stable global member identifier, or the source should provide a trusted mapping that resolves the member unambiguously. A `LEFT JOIN` is used so that unmatched redemption records remain visible for investigation rather than being dropped.
+
+## 9. Data-quality checks
+
+The validation queries cover:
+
+- Mandatory member and redemption fields.
+- Invalid or unparseable member dates.
+- Valid and invalid member staging counts.
+- Duplicate member names across the country target tables, reflecting the source specification's declared member-name key.
+- Sample-specific uniqueness of `SOURCE_COUNTRY + MEMBER_ID`.
+- Duplicate redemption transaction keys using `BATCH_ID + TXN_ID`.
+- Zero or negative redeemed miles/points.
+- Missing or unexpected redemption statuses.
+- Redemption transactions without a valid matching member profile.
+- Country-specific target row counts.
+
+The supplied member sample contains an invalid enrollment date (`2021-13-13`) for Jonnathan. The staging process should mark that row invalid and preserve the validation reason rather than silently assigning a date.
+
+The fixtures contain four status values across both formats: `COMPLETED`, `PENDING`, `SUCCESS`, and `FAILED`. The accepted-status list in `07_data_quality_checks.sql` must include all four values for the combined demonstration. Confirm the authoritative list with the source-system owner in a production implementation.
+
+A validation query returning no rows means that no records in the tested sample violated that particular rule. It does not prove that all possible production defects are covered; validation rules should be refined with business-owner input.
+
+## 10. Observed sample results
+
+The following are results observed in the current Snowflake demonstration after loading both JSON fixtures:
 
 | Check | Observed result |
 |---|---:|
 | Raw member rows | 9 |
-| Staging member rows | 9 (8 valid, 1 invalid) |
+| Member staging rows | 9 (8 valid, 1 invalid) |
 | Latest valid member profiles | 7 |
-| Australia target | 2 |
-| India target | 3 |
-| USA target | 2 |
-| Raw redemption JSON documents | 1 |
-| Flattened redemption transactions | 5 |
-| Redemption transactions joined to profiles | 5 |
-| Redemption records with reward type and reward name populated | 5 |
+| Australia target rows | 2 |
+| India target rows | 3 |
+| USA target rows | 2 |
+| Raw redemption JSON documents | 2 (1 demo + 1 assessment fixture) |
+| Flattened redemption transactions | 7 (5 demo + 2 assessment fixture) |
+| Illustrative demo transactions matched to member profiles | 5 of 5 |
+| Original assessment JSON transactions matched to currently loaded profiles | 0 of 2 |
+| Demo transactions with reward type and reward name populated | 5 of 5 |
 
-The invalid member row in the supplied sample has an invalid enrollment date (`2021-13-13`), so the staging logic marks it invalid rather than silently inventing a date.
+The two unmatched original-assessment transactions are retained and explained in Section 8. They are not counted as successful profile matches.
 
-## Important assumptions and limitations
+## 11. High-volume processing design
 
-1. **Latest member matching key:** The supplied sample reuses `MEMBER_ID` values across countries and does not provide a confirmed globally unique member identifier. For this assessment demonstration, the latest-record view partitions by `MEMBER_NAME`. This is an explicit fallback assumption, not a production-safe identity strategy. A confirmed enterprise-wide member key should replace it when available.
-2. **Latest-record ordering:** No reliable source `UPDATED_AT` field was provided. `ENROLLMENT_DATE` is used as the primary date proxy and `LAST_FLIGHT_DATE` as a tie-breaker. A true source modification timestamp or sequence is preferred in production.
-3. **Redemption JSON:** The assessment email supplied member files but did not include a redemption JSON file. The `redemption.json` included here is an illustrative test fixture created for demonstrating JSON ingestion and flattening, not an Incubyte-provided source feed.
-4. **Redemption join:** `MEMBER_ID` and `COUNTRY` are both used because member IDs repeat across country datasets.
-5. **Field mapping:** The JSON `source_system` field is mapped to `PARTNER`, `points_used` to `MILES_REDEEMED`, `reward.reward_type` to `REWARD_TYPE`, and `reward.reward_name` to `REWARD_NAME`.
-6. **Null last-flight date:** The current transformation sets `STALE_MEMBER` to `FALSE` when the last-flight date is missing. This is an implementation assumption; an alternative policy is to represent the flag as unknown (`NULL`).
-7. **Age:** Age is computed as of the execution date. A missing, future, or invalid DOB results in a NULL age.
-8. **Member raw load:** `RAW_MEMBER_DATA_LOAD.csv` is the combined normalized file used for the Snowflake sample load. Original country sample files are retained in `sample_data/` for traceability.
+The assessment asks for a design that can support billions of records per day. The current sample demonstrates functional processing on a small dataset; it has **not** been benchmarked at billion-record scale. For a production-scale implementation, the following design would be appropriate:
 
-## Data-quality checks
+1. **Partition source delivery into files and batches.** Deliver immutable, compressed files with consistent naming and batch/feed-date metadata. Avoid generating excessive tiny files.
+2. **Bulk-load into raw landing tables.** Use Snowflake stages with `COPY INTO` for batch ingestion, or Snowpipe where continuous file arrival is required. Retain source filename, batch ID, ingestion timestamp, and the original JSON payload for traceability.
+3. **Separate raw ingestion from transformation.** Land data first, then process only newly arrived files or batches. Keep rejected or malformed rows available for review and reprocessing.
+4. **Make processing idempotent.** Use stable business keys and batch identifiers with `MERGE` or duplicate guards so retries do not create duplicate member or redemption records.
+5. **Scale compute by workload.** Use appropriately sized warehouses for ingestion, transformation, and reporting workloads; isolate workloads where practical and scale compute based on measured resource usage.
+6. **Process incrementally.** Filter transformations by batch or ingestion window. Flatten only newly landed JSON documents rather than repeatedly processing all historical raw data.
+7. **Monitor data and platform health.** Track files and rows loaded, rejected records, duplicate counts, unmatched joins, processing duration, warehouse consumption, and cost. Alert on unexpected volume changes and data-quality failures.
+8. **Tune using evidence.** Use query profiles and workload measurements to identify expensive joins, scans, and data movement. Apply clustering or other optimization only when query patterns and measured performance justify it.
 
-The validation script checks:
+This section describes the intended scale-out architecture; performance at the stated volume would require workload testing with representative data sizes and concurrency.
 
-- mandatory redemption columns;
-- duplicate transaction keys using `BATCH_ID` + `TXN_ID`;
-- zero or negative points;
-- unexpected or missing redemption statuses;
-- redemption transactions without a valid matching member profile;
-- duplicate member names across country target tables;
-- valid/invalid member staging counts;
-- mandatory member fields in staging;
-- member key uniqueness using `SOURCE_COUNTRY` + `MEMBER_ID`; and
-- country-specific target row counts.
+## 12. Assumptions and limitations
 
-**Note:** The mandatory member-field validation is expected to identify one invalid sample record (Jonnathan) because the enrollment date cannot be parsed. This is an intentional data-quality finding, not an unexpected pipeline failure.
+1. The three country spreadsheets are the member datasets used for the demonstrated country routing. Their member IDs repeat across countries.
+2. The source specification declares `Member Name` as the key column and `Member ID` as mandatory but not a key. The implementation uses a documented fallback for latest-record selection and a country-scoped ID for the illustrative join. A stable global key is required for production.
+3. No reliable source update timestamp is provided. Enrollment date and last-flight date are used to order records, but they are only proxies for recency.
+4. The original assessment JSON contains no country or reward attributes. These are not inferred; the corresponding staging fields remain `NULL`.
+5. The richer `redemption.json` is an illustrative demo fixture, not a replacement for the original assessment JSON sample.
+6. Missing last-flight dates currently produce `STALE_MEMBER = FALSE`. A business-approved alternative could represent the status as unknown (`NULL`).
+7. Age is calculated as of the transformation execution date. Missing, invalid, or future DOB values produce `NULL` age.
+8. `RAW_MEMBER_DATA_LOAD.csv` is the combined normalized file used for the Snowflake member load. The original country spreadsheets are retained in `sample_data/` for traceability.
+9. The sample run does not demonstrate billion-record throughput; the scale section is a proposed production design, not a benchmark result.
 
-A query returning no rows indicates that no record violated that particular rule in the current sample. It does not prove that all possible production data defects are covered; rules should be extended with business-owner input.
+## 13. AI assistance and engineering ownership
 
-## AI assistance and engineering ownership
-
-The assessment explicitly invites candidates to use AI tools. Any AI-assisted code should be reviewed, understood, tested, and adapted by the candidate. The assumptions and implementation choices above should be explained transparently during the live demonstration.
+The assessment explicitly permits the use of AI tools. AI-assisted code and design decisions have been reviewed and tested against the available sample data. The candidate remains responsible for understanding the SQL, explaining the assumptions, validating the results, and describing what would need to change for production scale.
