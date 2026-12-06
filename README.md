@@ -13,6 +13,7 @@ Build a Snowflake-based member-data pipeline that lands source records, applies 
 - Latest-record selection and routing to Australia, India, and USA target tables.
 - JSON ingestion into a Snowflake `VARIANT` column, array flattening, and structured staging.
 - Redemption-to-member join and data-quality checks.
+- Extraction and staging of nested reward details, including reward type and reward name.
 
 ## Repository layout
 
@@ -82,7 +83,7 @@ The invalid member row in the supplied sample has an invalid enrollment date (`2
 2. **Latest-record ordering:** No reliable source `UPDATED_AT` field was provided. `ENROLLMENT_DATE` is used as the primary date proxy and `LAST_FLIGHT_DATE` as a tie-breaker. A true source modification timestamp or sequence is preferred in production.
 3. **Redemption JSON:** The assessment email supplied member files but did not include a redemption JSON file. The `redemption.json` included here is an illustrative test fixture created for demonstrating JSON ingestion and flattening, not an Incubyte-provided source feed.
 4. **Redemption join:** `MEMBER_ID` and `COUNTRY` are both used because member IDs repeat across country datasets.
-5. **Field mapping:** The JSON `source_system` field is mapped to the target `PARTNER` column, and `points_used` is mapped to `MILES_REDEEMED`. These are mapping assumptions because the illustrative JSON does not include separate partner or miles fields.
+5. **Field mapping:** The JSON `source_system` field is mapped to `PARTNER`, `points_used` to `MILES_REDEEMED`, `reward.reward_type` to `REWARD_TYPE`, and `reward.reward_name` to `REWARD_NAME`.
 6. **Null last-flight date:** The current transformation sets `STALE_MEMBER` to `FALSE` when the last-flight date is missing. This is an implementation assumption; an alternative policy is to represent the flag as unknown (`NULL`).
 7. **Age:** Age is computed as of the execution date. A missing, future, or invalid DOB results in a NULL age.
 8. **Member raw load:** `RAW_MEMBER_DATA_LOAD.csv` is the combined normalized file used for the Snowflake sample load. Original country sample files are retained in `sample_data/` for traceability.
