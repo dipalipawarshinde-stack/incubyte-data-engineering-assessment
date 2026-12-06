@@ -18,8 +18,10 @@ Build a Snowflake-based member-data pipeline that lands source records, applies 
 ## Repository layout
 
 ```text
+
 .
 ├── README.md
+├── docs/
 ├── sql/
 │   ├── 01_create_tables.sql
 │   ├── 02_load_member_raw.sql
