@@ -37,16 +37,28 @@ Build a Snowflake-based member-data pipeline that lands source records, applies 
 
 ## Snowflake execution order
 
+
 1. Run `sql/01_create_tables.sql`.
-2. Upload `sample_data/RAW_MEMBER_DATA_LOAD.csv` to `@INCUBYTE_DB.LOYALTY.MEMBER_STAGE`, then run `sql/02_load_member_raw.sql`.
-   - In the trial-account walkthrough, the raw member CSV was originally loaded using Snowsight's Load Data flow. The named-stage/COPY approach in this repository is the equivalent repeatable SQL path.
+
+2. Open `sql/02_load_member_raw.sql`.
+   - First, run the file-format and stage-creation statements.
+   - Upload `sample_data/RAW_MEMBER_DATA_LOAD.csv` to `@INCUBYTE_DB.LOYALTY.MEMBER_STAGE` using Snowsight.
+   - Then run the remaining `COPY INTO` and verification statements.
+
 3. Run `sql/03_transform_member_staging.sql`.
+
 4. Run `sql/04_latest_record_and_country_targets.sql`.
-5. Upload `sample_data/redemption.json` to `@INCUBYTE_DB.LOYALTY.REDEMPTION_STAGE`, then run `sql/05_redemption_json_ingest_and_flatten.sql`.
+
+5. Open `sql/05_redemption_json_ingest_and_flatten.sql`.
+   - First, run the JSON file-format and stage-creation statements.
+   - Upload `sample_data/redemption.json` to `@INCUBYTE_DB.LOYALTY.REDEMPTION_STAGE` using Snowsight.
+   - Then run the remaining JSON ingestion, flattening, and staging statements.
+
 6. Run `sql/06_redemption_member_join.sql`.
+
 7. Run `sql/07_data_quality_checks.sql` and review the outputs.
 
-Use the Snowflake worksheet with role/warehouse privileges that allow creation of the database objects. Stage upload paths and file names should be checked before executing `COPY INTO` or raw redemption inserts. Do not rerun append-style ingestion statements for an already ingested file/batch without first implementing a batch-aware `MERGE` or duplicate guard.
+Use a Snowflake worksheet with the required database, schema, warehouse, and stage privileges. Check stage upload paths and file names before executing ingestion statements. Do not rerun append-style ingestion statements for an already ingested file or batch without implementing a batch-aware `MERGE` or duplicate guard.
 
 ## Sample results observed
 
@@ -78,15 +90,21 @@ The invalid member row in the supplied sample has an invalid enrollment date (`2
 ## Data-quality checks
 
 The validation script checks:
-- mandatory member fields in staging;
-- mandatory redemption columns;
-- duplicate redemption transaction IDs;
-- zero or negative points;
-- unexpected/missing redemption statuses;
-- redemption transactions without a valid matching member profile;
-- duplicate member names across country target tables;
-- valid/invalid member staging counts; and
-- country-specific target row counts.
+* mandatory redemption columns;
+* duplicate transaction keys using BATCH_ID + TXN_ID;
+* zero or negative points;
+* unexpected or missing redemption statuses;
+* redemption transactions without a valid matching member profile;
+* duplicate member names across country target tables;
+* valid/invalid member staging counts;
+* mandatory member fields in staging;
+* member key uniqueness using SOURCE_COUNTRY + MEMBER_ID; and
+* country-specific target row counts.
+
+**Note:** The mandatory member-field validation is expected to identify
+one invalid sample record (Jonnathan) because the enrollment date
+cannot be parsed. This is an intentional data-quality finding,
+not an unexpected pipeline failure.
 
 A query returning no rows indicates that no record violated that particular rule in the current sample. It does not prove that all possible production data defects are covered; rules should be extended with business-owner input.
 
