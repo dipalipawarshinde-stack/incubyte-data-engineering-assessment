@@ -2,6 +2,8 @@
 -- Incubyte Data Craftsperson Assessment
 -- Supports both the original assessment JSON and the illustrative demo JSON.
 -- Existing raw and staging records are preserved.
+USE DATABASE INCUBYTE_DB;
+USE SCHEMA LOYALTY;
 
 -- 1. Create JSON file format and stage.
 CREATE FILE FORMAT IF NOT EXISTS REDEMPTION_JSON_FORMAT
