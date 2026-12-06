@@ -1,18 +1,28 @@
--- Create a JSON file format and stage, then upload sample_data/redemption.json
--- to @REDEMPTION_STAGE using Snowsight or SnowSQL.
+-- Incubyte Data Craftsperson Assessment
+-- JSON redemption ingestion, flattening and staging.
 
+-- 1. Create JSON file format.
 CREATE FILE FORMAT IF NOT EXISTS REDEMPTION_JSON_FORMAT
-  TYPE = JSON;
+    TYPE = JSON;
 
+-- 2. Create redemption stage.
 CREATE STAGE IF NOT EXISTS REDEMPTION_STAGE
-  FILE_FORMAT = REDEMPTION_JSON_FORMAT;
+    FILE_FORMAT = REDEMPTION_JSON_FORMAT;
 
--- Load one top-level JSON document into the raw VARIANT table.
--- Expected sample result: 1 raw row containing 5 items in the redemptions array.
--- Run once for each new file/batch; do not blindly re-run for the same file.
+-- Upload sample_data/redemption.json to @REDEMPTION_STAGE
+-- using Snowsight or SnowSQL.
+
+-- 3. Load the top-level JSON document into the raw table.
+-- Expected sample result: 1 raw row containing 5 redemptions.
+-- Run only once for each new file/batch.
+
 INSERT INTO INCUBYTE_DB.LOYALTY.RAW_REDEMPTION_DATA (
-    MEMBER_ID, FEED_DATE_RAW, REDEMPTION_PAYLOAD,
-    SOURCE_FILE, BATCH_ID, INGESTION_TIMESTAMP
+    MEMBER_ID,
+    FEED_DATE_RAW,
+    REDEMPTION_PAYLOAD,
+    SOURCE_FILE,
+    BATCH_ID,
+    INGESTION_TIMESTAMP
 )
 SELECT
     NULL,
@@ -23,7 +33,10 @@ SELECT
     CURRENT_TIMESTAMP()
 FROM @INCUBYTE_DB.LOYALTY.REDEMPTION_STAGE;
 
--- Flatten the JSON array for inspection: one output row per redemption.
+
+-- 4. Flatten JSON array for inspection.
+-- Each redemption object becomes one row.
+
 SELECT
     R.REDEMPTION_PAYLOAD:batch_id::VARCHAR AS BATCH_ID,
     F.VALUE:redemption_id::VARCHAR AS REDEMPTION_ID,
@@ -35,13 +48,31 @@ SELECT
     F.VALUE:reward.reward_name::VARCHAR AS REWARD_NAME,
     F.VALUE:status::VARCHAR AS STATUS
 FROM INCUBYTE_DB.LOYALTY.RAW_REDEMPTION_DATA R,
-LATERAL FLATTEN(INPUT => R.REDEMPTION_PAYLOAD:redemptions) F;
+LATERAL FLATTEN(
+    INPUT => R.REDEMPTION_PAYLOAD:redemptions
+) F;
 
--- Populate structured redemption staging table.
--- Mapping assumptions: source_system -> PARTNER; points_used -> MILES_REDEEMED.
+
+-- 5. Populate structured redemption staging table.
+-- Mapping assumptions:
+-- source_system -> PARTNER
+-- points_used -> MILES_REDEEMED
+-- reward.reward_type -> REWARD_TYPE
+-- reward.reward_name -> REWARD_NAME
+
 INSERT INTO INCUBYTE_DB.LOYALTY.STG_REDEMPTION_DATA (
-    MEMBER_ID, FEED_DATE, TXN_ID, TXN_DATE, PARTNER,
-    MILES_REDEEMED, STATUS, BATCH_ID, INGESTION_TIMESTAMP, COUNTRY
+    MEMBER_ID,
+    FEED_DATE,
+    TXN_ID,
+    TXN_DATE,
+    PARTNER,
+    MILES_REDEEMED,
+    STATUS,
+    BATCH_ID,
+    INGESTION_TIMESTAMP,
+    COUNTRY,
+    REWARD_TYPE,
+    REWARD_NAME
 )
 SELECT
     F.VALUE:member_id::VARCHAR,
@@ -53,10 +84,26 @@ SELECT
     F.VALUE:status::VARCHAR,
     R.BATCH_ID,
     CURRENT_TIMESTAMP(),
-    F.VALUE:country::VARCHAR
+    F.VALUE:country::VARCHAR,
+    F.VALUE:reward.reward_type::VARCHAR,
+    F.VALUE:reward.reward_name::VARCHAR
 FROM INCUBYTE_DB.LOYALTY.RAW_REDEMPTION_DATA R,
-LATERAL FLATTEN(INPUT => R.REDEMPTION_PAYLOAD:redemptions) F;
+LATERAL FLATTEN(
+    INPUT => R.REDEMPTION_PAYLOAD:redemptions
+) F;
 
-SELECT TXN_ID, MEMBER_ID, COUNTRY, TXN_DATE, MILES_REDEEMED, STATUS
+
+-- 6. Verify structured redemption records.
+
+SELECT
+    TXN_ID,
+    MEMBER_ID,
+    COUNTRY,
+    TXN_DATE,
+    PARTNER,
+    MILES_REDEEMED,
+    STATUS,
+    REWARD_TYPE,
+    REWARD_NAME
 FROM INCUBYTE_DB.LOYALTY.STG_REDEMPTION_DATA
 ORDER BY TXN_ID;
