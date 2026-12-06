@@ -32,7 +32,6 @@ CREATE TABLE IF NOT EXISTS RAW_MEMBER_DATA (
     SOURCE_FILE             VARCHAR(255),
     BATCH_ID                VARCHAR(100),
     INGESTION_TIMESTAMP     TIMESTAMP_NTZ
-    
 );
 
 CREATE TABLE IF NOT EXISTS STG_MEMBER_DATA (
@@ -73,16 +72,15 @@ CREATE TABLE IF NOT EXISTS RAW_REDEMPTION_DATA (
 
 CREATE TABLE IF NOT EXISTS STG_REDEMPTION_DATA (
     MEMBER_ID               VARCHAR(18),
-    FEED_DATE                DATE,
-    TXN_ID                   VARCHAR(100),
-    TXN_DATE                 DATE,
-    PARTNER                  VARCHAR(255),
-    MILES_REDEEMED           NUMBER(18,0),
-    STATUS                   VARCHAR(30),
-    BATCH_ID                 VARCHAR(100),
-    INGESTION_TIMESTAMP      TIMESTAMP_NTZ,
-    COUNTRY                  VARCHAR(10),
-    REWARD_TYPE              VARCHAR(100),
-    REWARD_NAME              VARCHAR(255)
-  
+    FEED_DATE               DATE,
+    TXN_ID                  VARCHAR(100),
+    TXN_DATE                DATE,
+    PARTNER                 VARCHAR(255),
+    MILES_REDEEMED          NUMBER(18,0),
+    STATUS                  VARCHAR(30),
+    BATCH_ID                VARCHAR(100),
+    INGESTION_TIMESTAMP     TIMESTAMP_NTZ,
+    COUNTRY                 VARCHAR(10),
+    REWARD_TYPE             VARCHAR(100),
+    REWARD_NAME             VARCHAR(255)
 );
