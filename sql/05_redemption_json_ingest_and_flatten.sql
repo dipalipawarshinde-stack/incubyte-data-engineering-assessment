@@ -1,4 +1,4 @@
-```sql
+sql
 -- Incubyte Data Craftsperson Assessment
 -- Supports both the original assessment JSON and the illustrative demo JSON.
 -- Existing raw and staging records are preserved.
@@ -181,4 +181,4 @@ SELECT
 FROM INCUBYTE_DB.LOYALTY.STG_REDEMPTION_DATA
 WHERE BATCH_ID = 'ASSESSMENT_20240115'
 ORDER BY TXN_ID;
-```
+
