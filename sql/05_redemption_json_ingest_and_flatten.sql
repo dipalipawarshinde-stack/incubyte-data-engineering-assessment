@@ -1,4 +1,4 @@
-sql
+
 -- Incubyte Data Craftsperson Assessment
 -- Supports both the original assessment JSON and the illustrative demo JSON.
 -- Existing raw and staging records are preserved.
