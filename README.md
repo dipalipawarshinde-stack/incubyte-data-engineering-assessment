@@ -100,7 +100,7 @@ Run the scripts in the following order when setting up the demonstration in a cl
    Run the validation queries and review each result. The allowed redemption statuses in the validation logic must include the statuses present in both fixtures: `COMPLETED`, `PENDING`, `SUCCESS`, and `FAILED`.
 
 9. **Register and process member batches using `BATCH_CONTROL` and `scalability/02_incremental_member_targets.sql`.**  
-   After a new member file has been loaded and staged, register its `BATCH_ID`, `FEED_TYPE`, and `SOURCE_FILE` in `BATCH_CONTROL` with a staging status of `STAGED` or `STAGED_WITH_INVALIDS`. Run `scalability/02_incremental_member_targets.sql` to identify affected members, select their latest valid profiles across the available staging history, and replace those members in the country-specific target tables. Verify target counts and member country placement before changing the batch status to `TARGET_UPDATED`.
+   After a new member file has been loaded and staged, register its `BATCH_ID`, `FEED_TYPE`, and `SOURCE_FILE` in `BATCH_CONTROL` as a separate source-file entry, using a staging status of `STAGED` or `STAGED_WITH_INVALIDS`. In the demonstrated run, the three country files share one member `BATCH_ID` and are distinguished by `SOURCE_FILE`. Run `scalability/02_incremental_member_targets.sql` to identify affected members, select their latest valid profiles across the available staging history, and replace those members in the country-specific target tables. Verify target counts and member country placement before changing the batch status to `TARGET_UPDATED`.
 
 10. **Track redemption batches in `BATCH_CONTROL`.**  
     After each JSON file has been loaded and flattened, register its batch with `FEED_TYPE = 'REDEMPTION_JSON'`. Compare the expected transaction count with the actual staging count and check for duplicate transaction keys. Mark a JSON batch `PROCESSED` only after those checks pass.
@@ -184,10 +184,10 @@ The `scalability/` folder contains additional SQL scripts for batch tracking and
 2. **`scalability/02_incremental_member_targets.sql`**  
    Identifies members from pending batches, selects their latest valid records, and updates the appropriate country-specific target tables. It handles country movement by removing an affected member from the country target tables before inserting the latest profile in the correct country table.
 
-The batch-control implementation was verified using three member batches and two redemption JSON batches.
+The batch-control implementation was verified using one member batch ID with three member source-file registrations (AUS.xlsx, IND.xlsx, and USA.xlsx), plus two redemption JSON batches.
 
 Observed batch statuses:
-- Member batches: `TARGET_UPDATED` (3 batches).
+- Member source-file registrations: `TARGET_UPDATED` (3 files under one member batch ID).
 - Redemption batches: `PROCESSED` (2 batches).
 
 The demonstration verified the batch statuses and sample record counts. JSON batch registration and status transitions were performed separately in worksheet SQL; they are not automated by `02_incremental_member_targets.sql`.
@@ -230,7 +230,7 @@ The following are results observed in the current Snowflake demonstration after 
 | Illustrative demo transactions matched to member profiles | 5 of 5 |
 | Original assessment JSON transactions matched to currently loaded profiles | 0 of 2 |
 | Demo transactions with reward type and reward name populated | 5 of 5 |
-| Member flat-file batches marked `TARGET_UPDATED` | 3 |
+| Member flat-file source-file registrations marked `TARGET_UPDATED` (under one batch ID) | 3 |
 | Redemption JSON batches marked `PROCESSED` | 2 |
 
 The two unmatched original-assessment transactions are retained and explained in Section 8. They are not counted as successful profile matches.
