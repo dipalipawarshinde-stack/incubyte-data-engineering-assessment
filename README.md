@@ -20,7 +20,6 @@ The assessment describes two daily source feeds: a delimited flat file containin
 
 ## 3. Repository layout
 
-```text
 .
 ├── README.md
 ├── docs/
@@ -32,6 +31,8 @@ The assessment describes two daily source feeds: a delimited flat file containin
 │   ├── 05_redemption_json_ingest_and_flatten.sql
 │   ├── 06_redemption_member_join.sql
 │   └── 07_data_quality_checks.sql
+├── scalability/
+│   └── 02_incremental_member_targets.sql
 └── sample_data/
     ├── AUS.xlsx
     ├── IND.xlsx
@@ -39,7 +40,6 @@ The assessment describes two daily source feeds: a delimited flat file containin
     ├── RAW_MEMBER_DATA_LOAD.csv
     ├── redemption.json
     └── redemption_assessment_sample.json
-```
 
 ## 4. Snowflake environment and objects
 
